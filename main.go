@@ -142,6 +142,75 @@ func getTasksHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(taskList)
 }
 
+func updateTaskHandler(w http.ResponseWriter, r *http.Request) {
+
+	// extracts the task ID from the url and converts it into an integer
+	id, err := strconv.Atoi(r.PathValue("id"))
+
+	if err != nil {
+		http.Error(w, "Invalid task ID", http.StatusBadRequest)
+		return
+	}
+
+	// holds the updated task data received from the client
+	var updatedTask Task
+
+	// decodes the incoming JSON request body
+	err = json.NewDecoder(r.Body).Decode(&updatedTask)
+
+	if err != nil {
+		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		return
+	}
+
+	// acquires an exclusive lock before accessing and modifying the map
+	mu.Lock()
+	defer mu.Unlock()
+
+	// checks whether the requested task exists
+	_, exists := tasks[id]
+
+	if !exists {
+		http.Error(w, "Task not found", http.StatusNotFound)
+		return
+	}
+
+	// Preserves the original ID from the url
+	updatedTask.ID = id
+
+	// replaces the existing task with the updated tasks
+	tasks[id] = updatedTask
+
+	w.Header().Set("Content-Type", "application/json")
+
+	json.NewEncoder(w).Encode(updatedTask)
+}
+
+func deleteTaskHandler(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.PathValue("id"))
+
+	if err != nil {
+		http.Error(w, "Invalid task ID", http.StatusBadRequest)
+		return
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+
+	_, exists := tasks[id]
+
+	if !exists {
+		http.Error(w, "Task not found", http.StatusNotFound)
+		return
+	}
+
+	// deletes the task from the map using its ID
+	delete(tasks, id)
+
+	// send http 204 no content to indicate successful deletion
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func main() {
 	// Register HTTP handlers
 	http.HandleFunc("/", homeHandler)
@@ -150,6 +219,8 @@ func main() {
 	http.HandleFunc("GET /tasks", getTasksHandler)
 	http.HandleFunc("GET /tasks/{id}", getTaskHandler)
 	http.HandleFunc("POST /tasks", createTaskHandler)
+	http.HandleFunc("PUT /tasks/{id}", updateTaskHandler)
+	http.HandleFunc("DELETE /tasks/{id}", deleteTaskHandler)
 
 	fmt.Println("Server running on port 8080")
 
