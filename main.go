@@ -5,15 +5,9 @@ import (
 	"log"
 	"net/http" // Go's standard library for http clients and servers
 	"sync"
-)
 
-// struct allows to group related data together
-type Task struct {
-	ID          int    `json:"id"`
-	Title       string `json:"title"`
-	Description string `json:"description"`
-	Completed   bool   `json:"completed"`
-}
+	"github.com/joho/godotenv"
+)
 
 // In-memory storage for tasks.
 // the key is the task ID and the value is the Task struct
@@ -26,6 +20,18 @@ var nextID = 1
 var mu sync.RWMutex
 
 func main() {
+	// Loads environment variables from the .env file.
+	if err := godotenv.Load(); err != nil {
+		log.Println("No .env file found; using system environment variables")
+	}
+	// Establishes a connection to PostgreSQL
+	if err := connectDB(); err != nil {
+		log.Fatal(err)
+	}
+
+	// Closes the database connection pool when the application exits
+	defer db.Close()
+
 	// Register the home route
 	http.HandleFunc("/", homeHandler)
 

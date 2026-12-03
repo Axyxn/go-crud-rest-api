@@ -1,11 +1,15 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"strconv"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // homeHandler handles incoming HTTP requests
@@ -20,13 +24,7 @@ func homeHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func getTaskHandler(w http.ResponseWriter, r *http.Request) {
-	/* task := Task{
-		ID:          1,
-		Title:       "Learn Go",
-		Description: "Build a CRUD REST API",
-		Completed:   false,
-	} */
-
+	// Extracts the task ID from the URL and converts it into an integer.
 	id, err := strconv.Atoi(r.PathValue("id"))
 
 	if err != nil {
@@ -34,22 +32,33 @@ func getTaskHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// safely retrieves the task from the map
-	mu.RLock()
-	task, exists := tasks[id]
-	mu.RUnlock()
+	var task Task
 
-	// checks whether the requested task exists
-	if !exists {
-		sendErrorResponse(w, "Task not found", http.StatusNotFound)
+	// Retrieves a single task from the PostgreSQL database.
+	err = db.QueryRow(
+		context.Background(),
+		"SELECT id, title, description, completed FROM tasks WHERE id = $1",
+		id,
+	).Scan(
+		&task.ID,
+		&task.Title,
+		&task.Description,
+		&task.Completed,
+	)
+
+	// Checks whether the requested task exists.
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			sendErrorResponse(w, "Task not found", http.StatusNotFound)
+			return
+		}
+
+		sendErrorResponse(w, "Failed to retrieve task", http.StatusInternalServerError)
 		return
 	}
 
-	// tells the client that reponse body contains json data
+	// Returns the retrieved task as JSON.
 	w.Header().Set("Content-Type", "application/json")
-
-	// json.NewEncoder(w) creates a json encoder that write to w
-	// .Encode(task) converts Go struct into json
 	json.NewEncoder(w).Encode(task)
 }
 
@@ -65,21 +74,15 @@ func createTaskHandler(w http.ResponseWriter, r *http.Request) {
 	// Rejects JSON fields that do not exist in the Task struct.
 	decoder.DisallowUnknownFields()
 
-	// Decodes the incoming JSON request body into the Task struct.
-	err := decoder.Decode(&task)
-
-	// Handles errors from the first JSON decode.
-	if err != nil {
+	// Decodes the incoming JSON into the Task struct.
+	if err := decoder.Decode(&task); err != nil {
 		handleJSONError(w, err)
 		return
 	}
 
-	// Checks whether the request contains any additional JSON data.
+	// Ensures the request contains only one JSON object.
 	var extra interface{}
-	err = decoder.Decode(&extra)
-
-	// Only one JSON object is allowed in the request body.
-	if err != io.EOF {
+	if err := decoder.Decode(&extra); err != io.EOF {
 		if err == nil {
 			sendErrorResponse(w, "Request must contain only one JSON object", http.StatusBadRequest)
 		} else {
@@ -88,55 +91,81 @@ func createTaskHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Validates the incoming task data.
+	// Validates the task before inserting it into the database.
 	if err := validateTask(task); err != nil {
 		sendErrorResponse(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
-	// Acquires an exclusive lock before modifying the tasks map.
-	mu.Lock()
+	// Inserts the task into PostgreSQL and retrieves its generated ID.
+	err := db.QueryRow(
+		r.Context(),
+		"INSERT INTO tasks (title, description, completed) VALUES ($1, $2, $3) RETURNING id",
+		task.Title,
+		task.Description,
+		task.Completed,
+	).Scan(&task.ID)
 
-	// Assigns a unique ID to the new task.
-	task.ID = nextID
-	nextID++
+	if err != nil {
+		sendErrorResponse(w, "Failed to create task", http.StatusInternalServerError)
+		return
+	}
 
-	// Stores the task in the map using its ID as the key.
-	tasks[task.ID] = task
-
-	// Releases the lock after completing the map modification.
-	mu.Unlock()
-
-	// Sets the response content type to JSON.
+	// Returns the newly created task with HTTP status 201.
 	w.Header().Set("Content-Type", "application/json")
-
 	w.WriteHeader(http.StatusCreated)
-
 	json.NewEncoder(w).Encode(task)
 }
 
 func getTasksHandler(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
+	// Retrieves all tasks from the PostgreSQL database.
+	rows, err := db.Query(context.Background(),
+		"SELECT id, title, description, completed FROM tasks ORDER BY id")
 
-	// RLock allows multiple handlers to read the map safely
-	mu.RLock()
-	defer mu.RUnlock()
+	if err != nil {
+		sendErrorResponse(w, "Failed to retrieve tasks", http.StatusInternalServerError)
+		return
+	}
 
-	// declares an empty slice of task structs
-	var taskList []Task
+	// Closes the database rows after processing.
+	defer rows.Close()
 
-	// Iterates through all tasks stored in the map
-	for _, task := range tasks {
+	// Initializes an empty slice to store the retrieved tasks.
+	taskList := make([]Task, 0)
+
+	// Iterates through each database row.
+	for rows.Next() {
+		var task Task
+
+		// Copies the current row's column values into the Task struct.
+		err := rows.Scan(
+			&task.ID,
+			&task.Title,
+			&task.Description,
+			&task.Completed,
+		)
+
+		if err != nil {
+			sendErrorResponse(w, "Failed to read task data", http.StatusInternalServerError)
+			return
+		}
+
 		taskList = append(taskList, task)
 	}
 
-	// comverts the task slice into JSON and sends it to the client
+	// Checks whether an error occurred while iterating through rows.
+	if err := rows.Err(); err != nil {
+		sendErrorResponse(w, "Failed to retrieve tasks", http.StatusInternalServerError)
+		return
+	}
+
+	// Returns the retrieved tasks as JSON.
+	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(taskList)
 }
 
 func updateTaskHandler(w http.ResponseWriter, r *http.Request) {
-
-	// Extracts the task ID from the URL and converts it into an integer.
+	// Extracts the task ID from the URL.
 	id, err := strconv.Atoi(r.PathValue("id"))
 
 	if err != nil {
@@ -144,33 +173,23 @@ func updateTaskHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Holds the updated task data received from the client.
-	var updatedTask Task
+	var task Task
 
 	// Limits the incoming request body to 1 MB.
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 
-	// Creates a JSON decoder for the incoming request body.
 	decoder := json.NewDecoder(r.Body)
-
-	// Rejects JSON fields that do not exist in the Task struct.
 	decoder.DisallowUnknownFields()
 
-	// Decodes the incoming JSON request body into the Task struct.
-	err = decoder.Decode(&updatedTask)
-
-	// Handles errors from the first JSON decode.
-	if err != nil {
+	// Decodes the incoming JSON into the Task struct.
+	if err := decoder.Decode(&task); err != nil {
 		handleJSONError(w, err)
 		return
 	}
 
-	// Checks whether the request contains any additional JSON data.
+	// Ensures the request contains only one JSON object.
 	var extra interface{}
-	err = decoder.Decode(&extra)
-
-	// Only one JSON object is allowed in the request body.
-	if err != io.EOF {
+	if err := decoder.Decode(&extra); err != io.EOF {
 		if err == nil {
 			sendErrorResponse(w, "Request must contain only one JSON object", http.StatusBadRequest)
 		} else {
@@ -179,37 +198,44 @@ func updateTaskHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Validates the updated task data.
-	if err := validateTask(updatedTask); err != nil {
+	// Validates the updated task.
+	if err := validateTask(task); err != nil {
 		sendErrorResponse(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
-	// Acquires an exclusive lock before accessing and modifying the map.
-	mu.Lock()
-	defer mu.Unlock()
+	// Updates the task in PostgreSQL.
+	// The ID comes from the URL, not the request body.
+	err = db.QueryRow(
+		r.Context(),
+		`UPDATE tasks
+		 SET title = $1, description = $2, completed = $3
+		 WHERE id = $4
+		 RETURNING id`,
+		task.Title,
+		task.Description,
+		task.Completed,
+		id,
+	).Scan(&task.ID)
 
-	// Checks whether the requested task exists.
-	_, exists := tasks[id]
+	// Checks whether the task exists.
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			sendErrorResponse(w, "Task not found", http.StatusNotFound)
+			return
+		}
 
-	if !exists {
-		sendErrorResponse(w, "Task not found", http.StatusNotFound)
+		sendErrorResponse(w, "Failed to update task", http.StatusInternalServerError)
 		return
 	}
 
-	// Preserves the original ID from the URL.
-	updatedTask.ID = id
-
-	// Replaces the existing task with the updated task.
-	tasks[id] = updatedTask
-
-	// Sets the response content type to JSON.
+	// Returns the updated task.
 	w.Header().Set("Content-Type", "application/json")
-
-	json.NewEncoder(w).Encode(updatedTask)
+	json.NewEncoder(w).Encode(task)
 }
 
 func deleteTaskHandler(w http.ResponseWriter, r *http.Request) {
+	// Extracts the task ID from the URL.
 	id, err := strconv.Atoi(r.PathValue("id"))
 
 	if err != nil {
@@ -217,19 +243,25 @@ func deleteTaskHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	mu.Lock()
-	defer mu.Unlock()
+	// Deletes the task from PostgreSQL.
+	// RETURNING confirms that a matching task was deleted.
+	err = db.QueryRow(
+		r.Context(),
+		"DELETE FROM tasks WHERE id = $1 RETURNING id",
+		id,
+	).Scan(&id)
 
-	_, exists := tasks[id]
+	// Checks whether the task existed.
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			sendErrorResponse(w, "Task not found", http.StatusNotFound)
+			return
+		}
 
-	if !exists {
-		sendErrorResponse(w, "Task not found", http.StatusNotFound)
+		sendErrorResponse(w, "Failed to delete task", http.StatusInternalServerError)
 		return
 	}
 
-	// deletes the task from the map using its ID
-	delete(tasks, id)
-
-	// send http 204 no content to indicate successful deletion
+	// Returns HTTP 204 to indicate successful deletion.
 	w.WriteHeader(http.StatusNoContent)
 }
