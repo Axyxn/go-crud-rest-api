@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http" // Go's standard library for http clients and servers
 	"strconv"
+	"sync"
 )
 
 // struct allows to group related data together
@@ -21,6 +22,9 @@ var tasks = make(map[int]Task)
 
 // keeps track of the next availble task ID
 var nextID = 1
+
+// protects the tasks map from concurrent access
+var mu sync.RWMutex
 
 func init() {
 	tasks[1] = Task{
@@ -66,8 +70,12 @@ func getTaskHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// safely retrieves the task from the map
+	mu.RLock()
 	task, exists := tasks[id]
+	mu.RUnlock()
 
+	// checks whether the requested task exists
 	if !exists {
 		http.Error(w, "Task not found", http.StatusNotFound)
 		return
@@ -84,28 +92,54 @@ func getTaskHandler(w http.ResponseWriter, r *http.Request) {
 func createTaskHandler(w http.ResponseWriter, r *http.Request) {
 	var task Task
 
+	// Decodes the JSON request body into the Task struct
 	err := json.NewDecoder(r.Body).Decode(&task)
+
 	if err != nil {
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
 		return
 	}
 
+	// acquires an exclusive lock before modifying the tasks map
+	mu.Lock()
+
+	// Assigns a unique ID to the new task
+	task.ID = nextID
+	nextID++
+
+	// stores the task in the map using its ID as the key
+	tasks[task.ID] = task
+
+	// releases the lock after completing the map modification
+	mu.Unlock()
+
+	// sets the response content type to JSON
+	w.Header().Set("Content-Type", "application/json")
+
 	fmt.Println(task)
 
 	w.WriteHeader(http.StatusCreated)
+
+	json.NewEncoder(w).Encode(task)
 }
 
 func getTasksHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 
+	// RLock allows multiple handlers to read the map safely
+	mu.RLock()
+	defer mu.RUnlock()
+
 	// declares an empty slice of task structs
 	var taskList []Task
 
+	// Iterates through all tasks stored in the map
 	for _, task := range tasks {
 		taskList = append(taskList, task)
 	}
 
-	json.NewEncoder(w).Encode(tasks)
+	// comverts the task slice into JSON and sends it to the client
+	json.NewEncoder(w).Encode(taskList)
 }
 
 func main() {
@@ -115,6 +149,7 @@ func main() {
 	http.HandleFunc("/create-task", createTaskHandler)
 	http.HandleFunc("GET /tasks", getTasksHandler)
 	http.HandleFunc("GET /tasks/{id}", getTaskHandler)
+	http.HandleFunc("POST /tasks", createTaskHandler)
 
 	fmt.Println("Server running on port 8080")
 
