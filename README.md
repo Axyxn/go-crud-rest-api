@@ -1,92 +1,49 @@
 # Go CRUD REST API
 
-<div align="center">
+A RESTful API built using **Go** and **PostgreSQL** to create, retrieve, update, and delete tasks.
 
-A RESTful API built with **Go** and **PostgreSQL** that supports creating, retrieving, updating, and deleting tasks.
-
-<p>
-  <img src="https://img.shields.io/badge/Go-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go">
-  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL">
-  <img src="https://img.shields.io/badge/REST%20API-0D1117?style=flat-square&logo=fastapi&logoColor=white" alt="REST API">
-  <img src="https://img.shields.io/badge/License-MIT-3FB950?style=flat-square" alt="License">
-</p>
-
-</div>
+\<p align="left">
+&#x20; \<img src="[https://img.shields.io/badge/Go-00ADD8?style=flat-square&logo=go&logoColor=white](https://img.shields.io/badge/Go-00ADD8?style=flat-square&logo=go&logoColor=white)" alt="Go">
+&#x20; \<img src="[https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)" alt="PostgreSQL">
+&#x20; \<img src="[https://img.shields.io/badge/REST%20API-0D1117?style=flat-square](https://img.shields.io/badge/REST%20API-0D1117?style=flat-square)" alt="REST API">
+\</p>
 
 ---
 
-## Demo
+## Overview
 
-<div align="center">
+This project is a backend REST API developed with Go's standard `net/http` package and PostgreSQL for persistent data storage.
 
-<img src="docs/assets/crud-demo.gif" width="100%" alt="Go CRUD REST API demonstration">
+It implements the fundamental CRUD (Create, Read, Update, Delete) operations through HTTP endpoints, with JSON-based request and response handling, input validation, and appropriate HTTP status codes.
 
-_Demonstration of CREATE, READ, UPDATE and DELETE operations._
-
-</div>
-
-## Project Preview
-
-<table>
-  <tr>
-    <td align="center" width="50%">
-      <strong>Go Source Code</strong>
-    </td>
-    <td align="center" width="50%">
-      <strong>API Response</strong>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/assets/main-code.svg" width="100%" alt="Go source code">
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/assets/api-response.svg" width="100%" alt="API response">
-    </td>
-  </tr>
-</table>
-
----
-
-## Table of Contents
-
-- [Features](#features)
-- [Technologies Used](#technologies-used)
-- [Project Structure](#project-structure)
-- [Database Setup](#database-setup)
-- [Environment Configuration](#environment-configuration)
-- [Installation and Execution](#installation-and-execution)
-- [API Endpoints](#api-endpoints)
-- [HTTP Status Codes](#http-status-codes)
-
----
+The project focuses on understanding how a REST API works, handling HTTP requests, interacting with a relational database, and organizing a backend application using Go.
 
 ## Features
 
-- Create, retrieve, update, and delete tasks.
-- RESTful API endpoints using Go's standard `net/http` package.
-- PostgreSQL database integration.
-- JSON request and response handling.
-- Request body validation.
-- Proper HTTP status codes and error handling.
-- Database connection pooling.
-- Environment-based configuration for database credentials.
+- **CRUD Operations:** Create, retrieve, update, and delete tasks.
+- **RESTful Routing:** HTTP endpoints implemented using Go's standard `net/http` package.
+- **PostgreSQL Integration:** Persistent storage for task records.
+- **JSON Handling:** Decodes incoming JSON requests and encodes API responses.
+- **Input Validation:** Validates incoming task data.
+- **Error Handling:** Returns appropriate HTTP status codes and error responses.
+- **Database Connection Pooling:** Uses `pgxpool` for PostgreSQL connections.
+- **Environment Configuration:** Loads database credentials through environment variables.
 
 ## Technologies Used
 
-| Technology       | Purpose                                                                  |
-| ---------------- | ------------------------------------------------------------------------ |
-| **Go**           | Backend programming language.                                            |
-| **net/http**     | Standard Go package for building HTTP servers and handling API requests. |
-| **PostgreSQL**   | Relational database for persistent task storage.                         |
-| **pgx**          | PostgreSQL driver and connection pool for Go.                            |
-| **godotenv**     | Loads environment variables from a `.env` file.                          |
-| **Git & GitHub** | Version control and source code hosting.                                 |
+| Technology       | Purpose                                          |
+| ---------------- | ------------------------------------------------ |
+| **Go**           | Backend programming language.                    |
+| **net/http**     | Handles HTTP requests and builds the API server. |
+| **PostgreSQL**   | Relational database for persistent storage.      |
+| **pgx**          | PostgreSQL driver and connection pool for Go.    |
+| **godotenv**     | Loads environment variables from a `.env` file.  |
+| **Git & GitHub** | Version control and source code hosting.         |
 
 ## Project Structure
 
 ```text
-go-crud-api/
+go-crud-rest-api/
 │
 ├── docs/
 │   └── assets/
@@ -121,6 +78,18 @@ go-crud-api/
 | `go.sum`        | Records dependency checksums.                          |
 | `.env.example`  | Provides a sample database configuration.              |
 | `.gitignore`    | Excludes sensitive and unnecessary files from Git.     |
+
+## Getting Started
+
+Follow these steps to set up and run the project locally.
+
+### Prerequisites
+
+Make sure you have the following installed:
+
+- [Go](https://go.dev/dl/)
+- [PostgreSQL](https://www.postgresql.org/download/)
+- [Git](https://git-scm.com/)
 
 ## Database Setup
 
@@ -200,9 +169,13 @@ The server starts at:
 http://localhost:8080
 ```
 
-## API Endpoints
+---
+
+## API Documentation
 
 **Base URL:** `http://localhost:8080`
+
+### API Endpoints
 
 | Method   | Endpoint      | Description              |
 | -------- | ------------- | ------------------------ |
@@ -332,8 +305,32 @@ The task is successfully deleted. No response body is returned.
 
 ---
 
-<div align="center">
+## Demo
 
-**Built with Go and PostgreSQL.**
+The following demonstration shows the API performing the complete CRUD workflow: creating a task, retrieving it, updating it, and deleting it.
 
-</div>
+\<p align="center"> \<img src="docs/assets/crud-demo.gif" width="100%" alt="Go CRUD REST API demonstration"> \</p>
+
+## Implementation
+
+### Main Go Implementation
+
+The following screenshot highlights the Go implementation behind the API.
+
+\<p align="center">
+&#x20; \<img src="docs/assets/main-code.svg" width="100%" alt="Go source code implementation">
+\</p>
+
+### API Response
+
+An example of the API response returned by the running application.
+
+\<p align="center">
+&#x20; \<img src="docs/assets/api-response.svg" width="100%" alt="API response displayed in the terminal">
+\</p>
+
+---
+
+\<p align="center">
+&#x20; Built with Go and PostgreSQL.
+\</p>
