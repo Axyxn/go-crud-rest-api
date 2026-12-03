@@ -2,9 +2,12 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http" // Go's standard library for http clients and servers
 	"strconv"
+	"strings"
 	"sync"
 )
 
@@ -66,7 +69,7 @@ func getTaskHandler(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.Atoi(r.PathValue("id"))
 
 	if err != nil {
-		http.Error(w, "Invalid task ID", http.StatusBadRequest)
+		sendErrorResponse(w, "Invalid task ID", http.StatusBadRequest)
 		return
 	}
 
@@ -77,7 +80,7 @@ func getTaskHandler(w http.ResponseWriter, r *http.Request) {
 
 	// checks whether the requested task exists
 	if !exists {
-		http.Error(w, "Task not found", http.StatusNotFound)
+		sendErrorResponse(w, "Task not found", http.StatusNotFound)
 		return
 	}
 
@@ -92,31 +95,59 @@ func getTaskHandler(w http.ResponseWriter, r *http.Request) {
 func createTaskHandler(w http.ResponseWriter, r *http.Request) {
 	var task Task
 
-	// Decodes the JSON request body into the Task struct
-	err := json.NewDecoder(r.Body).Decode(&task)
+	// Limits the incoming request body to 1 MB.
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 
+	// Creates a JSON decoder for the incoming request body.
+	decoder := json.NewDecoder(r.Body)
+
+	// Rejects JSON fields that do not exist in the Task struct.
+	decoder.DisallowUnknownFields()
+
+	// Decodes the incoming JSON request body into the Task struct.
+	err := decoder.Decode(&task)
+
+	// Handles errors from the first JSON decode.
 	if err != nil {
-		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		handleJSONError(w, err)
 		return
 	}
 
-	// acquires an exclusive lock before modifying the tasks map
+	// Checks whether the request contains any additional JSON data.
+	var extra interface{}
+	err = decoder.Decode(&extra)
+
+	// Only one JSON object is allowed in the request body.
+	if err != io.EOF {
+		if err == nil {
+			sendErrorResponse(w, "Request must contain only one JSON object", http.StatusBadRequest)
+		} else {
+			handleJSONError(w, err)
+		}
+		return
+	}
+
+	// Validates the incoming task data.
+	if err := validateTask(task); err != nil {
+		sendErrorResponse(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	// Acquires an exclusive lock before modifying the tasks map.
 	mu.Lock()
 
-	// Assigns a unique ID to the new task
+	// Assigns a unique ID to the new task.
 	task.ID = nextID
 	nextID++
 
-	// stores the task in the map using its ID as the key
+	// Stores the task in the map using its ID as the key.
 	tasks[task.ID] = task
 
-	// releases the lock after completing the map modification
+	// Releases the lock after completing the map modification.
 	mu.Unlock()
 
-	// sets the response content type to JSON
+	// Sets the response content type to JSON.
 	w.Header().Set("Content-Type", "application/json")
-
-	fmt.Println(task)
 
 	w.WriteHeader(http.StatusCreated)
 
@@ -144,43 +175,74 @@ func getTasksHandler(w http.ResponseWriter, r *http.Request) {
 
 func updateTaskHandler(w http.ResponseWriter, r *http.Request) {
 
-	// extracts the task ID from the url and converts it into an integer
+	// Extracts the task ID from the URL and converts it into an integer.
 	id, err := strconv.Atoi(r.PathValue("id"))
 
 	if err != nil {
-		http.Error(w, "Invalid task ID", http.StatusBadRequest)
+		sendErrorResponse(w, "Invalid task ID", http.StatusBadRequest)
 		return
 	}
 
-	// holds the updated task data received from the client
+	// Holds the updated task data received from the client.
 	var updatedTask Task
 
-	// decodes the incoming JSON request body
-	err = json.NewDecoder(r.Body).Decode(&updatedTask)
+	// Limits the incoming request body to 1 MB.
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 
+	// Creates a JSON decoder for the incoming request body.
+	decoder := json.NewDecoder(r.Body)
+
+	// Rejects JSON fields that do not exist in the Task struct.
+	decoder.DisallowUnknownFields()
+
+	// Decodes the incoming JSON request body into the Task struct.
+	err = decoder.Decode(&updatedTask)
+
+	// Handles errors from the first JSON decode.
 	if err != nil {
-		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		handleJSONError(w, err)
 		return
 	}
 
-	// acquires an exclusive lock before accessing and modifying the map
+	// Checks whether the request contains any additional JSON data.
+	var extra interface{}
+	err = decoder.Decode(&extra)
+
+	// Only one JSON object is allowed in the request body.
+	if err != io.EOF {
+		if err == nil {
+			sendErrorResponse(w, "Request must contain only one JSON object", http.StatusBadRequest)
+		} else {
+			handleJSONError(w, err)
+		}
+		return
+	}
+
+	// Validates the updated task data.
+	if err := validateTask(updatedTask); err != nil {
+		sendErrorResponse(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	// Acquires an exclusive lock before accessing and modifying the map.
 	mu.Lock()
 	defer mu.Unlock()
 
-	// checks whether the requested task exists
+	// Checks whether the requested task exists.
 	_, exists := tasks[id]
 
 	if !exists {
-		http.Error(w, "Task not found", http.StatusNotFound)
+		sendErrorResponse(w, "Task not found", http.StatusNotFound)
 		return
 	}
 
-	// Preserves the original ID from the url
+	// Preserves the original ID from the URL.
 	updatedTask.ID = id
 
-	// replaces the existing task with the updated tasks
+	// Replaces the existing task with the updated task.
 	tasks[id] = updatedTask
 
+	// Sets the response content type to JSON.
 	w.Header().Set("Content-Type", "application/json")
 
 	json.NewEncoder(w).Encode(updatedTask)
@@ -190,7 +252,7 @@ func deleteTaskHandler(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.Atoi(r.PathValue("id"))
 
 	if err != nil {
-		http.Error(w, "Invalid task ID", http.StatusBadRequest)
+		sendErrorResponse(w, "Invalid task ID", http.StatusBadRequest)
 		return
 	}
 
@@ -200,7 +262,7 @@ func deleteTaskHandler(w http.ResponseWriter, r *http.Request) {
 	_, exists := tasks[id]
 
 	if !exists {
-		http.Error(w, "Task not found", http.StatusNotFound)
+		sendErrorResponse(w, "Task not found", http.StatusNotFound)
 		return
 	}
 
@@ -209,6 +271,39 @@ func deleteTaskHandler(w http.ResponseWriter, r *http.Request) {
 
 	// send http 204 no content to indicate successful deletion
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func validateTask(task Task) error {
+	// checks whether the title is empty or contains only whitespace
+	if strings.TrimSpace(task.Title) == "" {
+		return errors.New("title is required")
+	}
+
+	return nil
+}
+
+func sendErrorResponse(w http.ResponseWriter, message string, statusCode int) {
+	// sets the response content type to json
+	w.Header().Set("Content-Type", "application/json")
+
+	// sets the http status code
+	w.WriteHeader(statusCode)
+
+	// sends the error message as JSON
+	json.NewEncoder(w).Encode(map[string]string{
+		"error": message,
+	})
+}
+
+func handleJSONError(w http.ResponseWriter, err error) {
+	var maxBytesError *http.MaxBytesError
+
+	if errors.As(err, &maxBytesError) {
+		sendErrorResponse(w, "Request body too large", http.StatusRequestEntityTooLarge)
+		return
+	}
+
+	sendErrorResponse(w, "Invalid JSON", http.StatusBadRequest)
 }
 
 func main() {
