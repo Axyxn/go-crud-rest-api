@@ -1,12 +1,70 @@
 # Go CRUD REST API
 
-A RESTful API built using Go and PostgreSQL that supports
-creating, retrieving, updating, and deleting tasks.
+<div align="center">
+
+A RESTful API built with **Go** and **PostgreSQL** that supports creating, retrieving, updating, and deleting tasks.
+
+<p>
+  <img src="https://img.shields.io/badge/Go-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go">
+  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL">
+  <img src="https://img.shields.io/badge/REST%20API-0D1117?style=flat-square&logo=fastapi&logoColor=white" alt="REST API">
+  <img src="https://img.shields.io/badge/License-MIT-3FB950?style=flat-square" alt="License">
+</p>
+
+</div>
+
+---
+
+## Demo
+
+<div align="center">
+
+<img src="docs/assets/crud-demo.gif" width="100%" alt="Go CRUD REST API demonstration">
+
+_Demonstration of CREATE, READ, UPDATE and DELETE operations._
+
+</div>
+
+## Project Preview
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <strong>Go Source Code</strong>
+    </td>
+    <td align="center" width="50%">
+      <strong>API Response</strong>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/assets/main-code.svg" width="100%" alt="Go source code">
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/assets/api-response.svg" width="100%" alt="API response">
+    </td>
+  </tr>
+</table>
+
+---
+
+## Table of Contents
+
+- [Features](#features)
+- [Technologies Used](#technologies-used)
+- [Project Structure](#project-structure)
+- [Database Setup](#database-setup)
+- [Environment Configuration](#environment-configuration)
+- [Installation and Execution](#installation-and-execution)
+- [API Endpoints](#api-endpoints)
+- [HTTP Status Codes](#http-status-codes)
+
+---
 
 ## Features
 
 - Create, retrieve, update, and delete tasks.
-- RESTful API endpoints using Go's standard net/http package.
+- RESTful API endpoints using Go's standard `net/http` package.
 - PostgreSQL database integration.
 - JSON request and response handling.
 - Request body validation.
@@ -16,17 +74,26 @@ creating, retrieving, updating, and deleting tasks.
 
 ## Technologies Used
 
-- **Go:** Backend programming language.
-- **net/http:** Standard Go package for building HTTP servers and handling API requests.
-- **PostgreSQL:** Relational database for persistent task storage.
-- **pgx:** PostgreSQL driver and connection pool for Go.
-- **godotenv:** Loads environment variables from a `.env` file.
-- **Git & GitHub:** Version control and source code hosting.
+| Technology       | Purpose                                                                  |
+| ---------------- | ------------------------------------------------------------------------ |
+| **Go**           | Backend programming language.                                            |
+| **net/http**     | Standard Go package for building HTTP servers and handling API requests. |
+| **PostgreSQL**   | Relational database for persistent task storage.                         |
+| **pgx**          | PostgreSQL driver and connection pool for Go.                            |
+| **godotenv**     | Loads environment variables from a `.env` file.                          |
+| **Git & GitHub** | Version control and source code hosting.                                 |
 
 ## Project Structure
 
 ```text
 go-crud-api/
+│
+├── docs/
+│   └── assets/
+│       ├── api-response.svg
+│       ├── crud-demo.gif
+│       └── main-code.svg
+│
 ├── .env.example
 ├── .gitignore
 ├── database.go
@@ -42,16 +109,18 @@ go-crud-api/
 
 ### File Responsibilities
 
-- **main.go:** Application entry point and HTTP route registration.
-- **database.go:** PostgreSQL connection pool initialization.
-- **models.go:** Defines the Task data structure.
-- **handlers.go:** Handles incoming API requests and database operations.
-- **validation.go:** Validates incoming task data.
-- **response.go:** Handles JSON error responses.
-- **go.mod:** Manages Go module dependencies.
-- **go.sum:** Records dependency checksums.
-- **.env.example:** Provides a sample database configuration.
-- **.gitignore:** Excludes sensitive and unnecessary files from Git.
+| File            | Responsibility                                         |
+| --------------- | ------------------------------------------------------ |
+| `main.go`       | Application entry point and HTTP route registration.   |
+| `database.go`   | PostgreSQL connection pool initialization.             |
+| `models.go`     | Defines the Task data structure.                       |
+| `handlers.go`   | Handles incoming API requests and database operations. |
+| `validation.go` | Validates incoming task data.                          |
+| `response.go`   | Handles JSON error responses.                          |
+| `go.mod`        | Manages Go module dependencies.                        |
+| `go.sum`        | Records dependency checksums.                          |
+| `.env.example`  | Provides a sample database configuration.              |
+| `.gitignore`    | Excludes sensitive and unnecessary files from Git.     |
 
 ## Database Setup
 
@@ -98,7 +167,7 @@ Replace `YOUR_PASSWORD` with your PostgreSQL password.
 
 The application uses `godotenv` to load environment variables from this file.
 
-**Note:** Never commit your `.env` file or expose database credentials publicly. The `.env.example` file provides a sample configuration.
+> **Note:** Never commit your `.env` file or expose database credentials publicly. The `.env.example` file provides a sample configuration.
 
 ## Installation and Execution
 
@@ -117,7 +186,7 @@ go mod tidy
 
 ### 3. Configure Environment Variables
 
-Create your `.env` file as described in the Environment Configuration section.
+Create your `.env` file as described in the [Environment Configuration](#environment-configuration) section.
 
 ### 4. Run the Application
 
@@ -133,7 +202,15 @@ http://localhost:8080
 
 ## API Endpoints
 
-Base URL: `http://localhost:8080`
+**Base URL:** `http://localhost:8080`
+
+| Method   | Endpoint      | Description              |
+| -------- | ------------- | ------------------------ |
+| `POST`   | `/tasks`      | Create a new task.       |
+| `GET`    | `/tasks`      | Retrieve all tasks.      |
+| `GET`    | `/tasks/{id}` | Retrieve a single task.  |
+| `PUT`    | `/tasks/{id}` | Update an existing task. |
+| `DELETE` | `/tasks/{id}` | Delete a task.           |
 
 ### 1. Create a Task
 
@@ -141,7 +218,7 @@ Base URL: `http://localhost:8080`
 
 Creates a new task.
 
-Request body:
+**Request Body**
 
 ```json
 {
@@ -151,7 +228,7 @@ Request body:
 }
 ```
 
-Response: `201 Created`
+**Response — `201 Created`**
 
 ```json
 {
@@ -168,7 +245,7 @@ Response: `201 Created`
 
 Retrieves all tasks stored in the database.
 
-Response: `200 OK`
+**Response — `200 OK`**
 
 ```json
 [
@@ -187,9 +264,9 @@ Response: `200 OK`
 
 Retrieves a task using its ID.
 
-Example: `GET /tasks/1`
+**Example:** `GET /tasks/1`
 
-Response: `200 OK`
+**Response — `200 OK`**
 
 ```json
 {
@@ -206,9 +283,9 @@ Response: `200 OK`
 
 Updates an existing task using its ID.
 
-Example: `PUT /tasks/1`
+**Example:** `PUT /tasks/1`
 
-Request body:
+**Request Body**
 
 ```json
 {
@@ -218,7 +295,7 @@ Request body:
 }
 ```
 
-Response: `200 OK`
+**Response — `200 OK`**
 
 ```json
 {
@@ -235,18 +312,28 @@ Response: `200 OK`
 
 Deletes a task using its ID.
 
-Example: `DELETE /tasks/1`
+**Example:** `DELETE /tasks/1`
 
-Response: `204 No Content`
+**Response — `204 No Content`**
+
+The task is successfully deleted. No response body is returned.
 
 ## HTTP Status Codes
 
-| Status Code               | Description                                      |
-| ------------------------- | ------------------------------------------------ |
-| 200 OK                    | Request completed successfully.                  |
-| 201 Created               | Task successfully created.                       |
-| 204 No Content            | Task successfully deleted.                       |
-| 400 Bad Request           | Invalid request data or task ID.                 |
-| 404 Not Found             | Requested task does not exist.                   |
-| 413 Content Too Large     | Request body exceeds the size limit.             |
-| 500 Internal Server Error | An unexpected server or database error occurred. |
+| Status Code                 | Description                                      |
+| --------------------------- | ------------------------------------------------ |
+| `200 OK`                    | Request completed successfully.                  |
+| `201 Created`               | Task successfully created.                       |
+| `204 No Content`            | Task successfully deleted.                       |
+| `400 Bad Request`           | Invalid request data or task ID.                 |
+| `404 Not Found`             | Requested task does not exist.                   |
+| `413 Content Too Large`     | Request body exceeds the size limit.             |
+| `500 Internal Server Error` | An unexpected server or database error occurred. |
+
+---
+
+<div align="center">
+
+**Built with Go and PostgreSQL.**
+
+</div>
